@@ -228,7 +228,7 @@ input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--warn);
 .qitem .per b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Under the three boxes: the cost and Remove. The note about the number of lengths is in the boxes' own grid,
    under the Lengths box and no wider than it, in small text (Tony 22/11/26). */
-.qrow { display: grid; grid-template-columns: minmax(110px, max-content) max-content; gap: 12px 18px; align-items: end; }
+.qrow { display: grid; grid-template-columns: minmax(110px, max-content) minmax(0, 1fr); gap: 12px 18px; align-items: end; }   /* 1fr, not max-content: the quantity block spans both columns and would hold the row 600px wide on a phone */
 .qrow .btn { justify-self: start; }
 .qty3 > .hint { grid-column: 3; align-self: start; margin: 0; font-size: .72rem; line-height: 1.35; }
 /* The board length a number of lengths is priced at, asked for under the Lengths box where the row has none. */
