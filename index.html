@@ -101,6 +101,9 @@ select:focus-visible, input:focus-visible, button:focus-visible { outline: 3px s
 .pickbtn::after { content: ""; position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; border-right: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); transform: translateY(-70%) rotate(45deg); }
 /* The pictures are outlines, as on the profile sheets (Beren 21/11/26): a line of the same weight at any size. */
 .pickart { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; }
+/* The Profile box on "Select" (Beren 05/12/26): no picture, and the word sits and reads as in the boxes beside it */
+.pickbtn .pickart:empty { display: none; }
+.pickbtn.none { font-size: .98rem; padding-left: 16px; }
 .pickart svg { display: block; overflow: visible; fill: none; stroke: var(--ink); stroke-width: 1.1; stroke-linejoin: round; }
 .pickart svg path { vector-effect: non-scaling-stroke; }
 /* The list is as wide as its longest answer needs, never narrower than the box and never wider than the screen. */
@@ -269,9 +272,9 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     <div class="field" id="length-field" hidden><label for="f-length">Length</label><select id="f-length"></select></div>
     <div class="field"><label for="f-fire">Fire treatment</label><select id="f-fire" aria-describedby="fire-hint"></select><span class="hint" id="fire-hint" role="status" hidden></span></div>
     <div class="field" id="adjust-field" hidden><label for="f-adjust" id="adjust-label">Gap between boards (mm)</label><input type="number" id="f-adjust" min="0" max="60" step="1" inputmode="numeric"></div>
-    <div class="field"><label for="f-ideal">Ideal board length (m)</label><input type="number" id="f-ideal" min="0" step="0.1" inputmode="decimal" placeholder="e.g. 3.6" autocomplete="off" aria-describedby="ideal-hint"><span class="hint" id="ideal-hint" hidden></span></div>
+    <div class="field"><label for="f-ideal">Ideal board length (m)</label><input type="number" id="f-ideal" min="0" step="0.1" inputmode="decimal" placeholder="Leave blank for random length" autocomplete="off" aria-describedby="ideal-hint"><span class="hint" id="ideal-hint" hidden></span></div>
     <div class="field"><label for="f-orient">Installed orientation</label><select id="f-orient" autocomplete="off" aria-describedby="orient-hint">
-      <option value="">Please choose</option><option>Vertical</option><option>Horizontal</option></select><span class="hint" id="orient-hint" role="status" hidden></span></div>
+      <option value="">Select</option><option>Vertical</option><option>Horizontal</option></select><span class="hint" id="orient-hint" role="status" hidden></span></div>
     <div class="howmuch" role="group" aria-labelledby="qty-title">
       <div class="eyebrow" id="qty-title">Quantity</div>
       <div class="qty3">
@@ -348,7 +351,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
       <div class="field" id="w-phone" hidden><label for="f-phone">Phone<span class="need" aria-hidden="true"> *</span></label><input type="tel" id="f-phone" maxlength="30" inputmode="tel" autocomplete="tel" aria-required="true"></div>
       <div class="field" id="w-company" hidden><label for="f-company">Company (if any)</label><input type="text" id="f-company" maxlength="80" autocomplete="organization"></div>
       <div class="field" id="w-role" hidden><label for="f-role">I am a<span class="need" aria-hidden="true"> *</span></label><select id="f-role" autocomplete="off" aria-required="true">
-        <option value="">Please choose</option><option>Architect</option><option>Interior Designer</option><option>Homeowner</option><option>Contractor</option><option>Developer</option><option>Merchant</option><option>Other</option></select></div>
+        <option value="">Select</option><option>Architect</option><option>Interior Designer</option><option>Homeowner</option><option>Contractor</option><option>Developer</option><option>Merchant</option><option>Other</option></select></div>
       <div class="field"><label for="f-when">Date needed</label><input type="date" id="f-when" autocomplete="off" aria-describedby="when-hint"><span class="hint" id="when-hint" role="status" hidden></span></div>
     </div>
   </section>
@@ -428,6 +431,20 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   var ORDER = [0, 5, 3, 1, 2, 4];
   var LISTS = [I.species, I.profiles, I.sizes, I.textures, I.fires, I.coatings];
   var sel = [0, 0, 0, 0, 0, 0];
+  // A box nobody has chosen from (Beren 05/12/26: "when you click add to basked, the spec choices reset to the
+  // species, factory coating left uncoated, surface texture left machined, profile, size, installed orientation
+  // saying select in the dropdown"). Once a board is in the basket the Species, Profile and Size boxes each say
+  // "Select" (BLANKS, places in AX) and hold no choice (sel is NONE there) until the customer chooses; the
+  // Installed orientation box says the same word. A box that says "Select" narrows no other box. Until the three
+  // are chosen there is no board on the card: no price, no stock, no estimate, nothing to add and nothing in a request.
+  var NONE = -1, BLANKS = [0, 1, 2], SELECT = "Select", A_BOX = ["a species", "a profile", "a size"];
+  function whole3() { return !BLANKS.some(function (c) { return sel[c] < 0; }); }   // a whole board is chosen
+  function unchosen() { return BLANKS.filter(function (c) { return sel[c] < 0; }).map(function (c) { return A_BOX[c]; }); }
+  // The first box still on "Select", as the customer sees it (the Profile box with pictures is its button); null for a whole board.
+  function firstSelect() {
+    var first = BLANKS.filter(function (c) { return sel[c] < 0; })[0];
+    return first === undefined ? null : first === 1 && ART ? $("profile-btn") : selects[first];
+  }
   var incVat = false;
   var gbp = function (v) { return "£" + commas(v); };
   var $ = function (id) { return document.getElementById(id); };
@@ -487,7 +504,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
 
   // Rows matching the first n choices, in the order they are asked.
   function matching(n) {
-    return ROWS.filter(function (r) { for (var i = 0; i < n; i++) if (r[ORDER[i]] !== sel[ORDER[i]]) return false; return true; });
+    return ROWS.filter(function (r) { for (var i = 0; i < n; i++) if (sel[ORDER[i]] >= 0 && r[ORDER[i]] !== sel[ORDER[i]]) return false; return true; });
   }
   // What a dropdown can offer given the choices asked before it.
   function available(c) {
@@ -497,13 +514,14 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   }
   function fill(p) {
     var c = ORDER[p], opts = available(c);
-    if (opts.indexOf(sel[c]) < 0) {
+    if (sel[c] >= 0 && opts.indexOf(sel[c]) < 0) {   // a box on "Select" stays there: the page never chooses for the customer
       // A coated board is quoted sanded as standard, brushed on request (Beren 25/10/26): when the texture chosen
       // is not made in the coating, Sanded is shown where there is one.
       var sanded = I.textures.indexOf("Sanded");
       sel[c] = (c === 3 && I.coatings[sel[5]] !== "Uncoated" && opts.indexOf(sanded) >= 0) ? sanded : opts[0];
     }
     var s = selects[c]; s.innerHTML = "";
+    if (sel[c] < 0) { var none = document.createElement("option"); none.value = NONE; none.textContent = SELECT; s.appendChild(none); }
     opts.forEach(function (k) {
       var o = document.createElement("option"); o.value = k; o.textContent = LABEL[c](LISTS[c][k]);
       s.appendChild(o);
@@ -545,7 +563,8 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     if (!ART) return;
     if (artOpen) artShow(false);   // the answers are about to change under an open list: it is closed, never left half true
     var list = $("profile-list"), now = I.profiles[sel[1]];
-    $("profile-art").innerHTML = artSvg(now, 72); $("profile-now").textContent = LABEL[1](now);
+    $("profile-art").innerHTML = sel[1] < 0 ? "" : artSvg(now, 72); $("profile-now").textContent = sel[1] < 0 ? SELECT : LABEL[1](now);
+    $("profile-btn").classList[sel[1] < 0 ? "add" : "remove"]("none");
     list.innerHTML = "";
     available(1).forEach(function (k, n) {
       var li = document.createElement("li"), art = document.createElement("span"), words = document.createElement("span");
@@ -626,7 +645,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     ORDER.forEach(function (x) {
       var h = x === 0 ? null : $(AX[x] + "-hint");
       if (!h) return;
-      if (before === null || x === cause || before[x] === sel[x]) { h.hidden = true; h.textContent = ""; return; }
+      if (before === null || x === cause || before[x] === sel[x] || before[x] < 0 || sel[x] < 0) { h.hidden = true; h.textContent = ""; return; }
       var was = LABEL[x](LISTS[x][before[x]]), now = LABEL[x](LISTS[x][sel[x]]), co = I.coatings[sel[5]], text;
       if (x === 3) {
         var others = available(3).filter(function (k) { return k !== sel[3]; }).map(function (k) { return textureLabel(I.textures[k]); });
@@ -754,7 +773,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   // stands, and not the first board itself. The first board's own profile comes first, then the list's order.
   function mixChoices() {
     var g = mixGroup(I.profiles[sel[1]]), out = [];
-    if (!g || isLapped(I.profiles[sel[1]])) return out;
+    if (!whole3() || !g || isLapped(I.profiles[sel[1]])) return out;
     ROWS.forEach(function (r) {
       if (r[0] !== sel[0] || r[3] !== sel[3] || r[4] !== sel[4] || r[5] !== sel[5]) return;
       if (g.indexOf(I.profiles[r[1]]) < 0 || (r[1] === sel[1] && r[2] === sel[2])) return;
@@ -899,7 +918,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     var top = pairTop(), second = top ? null : mixSecond(), zs = [I.sizes[sel[2]]];   // two sizes are held in their own lengths: one sentence for each
     if (top) zs.push(top); else if (second && second.sz !== zs[0]) zs.push(second.sz);
     zs.forEach(function (z) {
-      var s = m ? heldSentence(I.species[sel[0]], z, m) : "";
+      var s = m && whole3() ? heldSentence(I.species[sel[0]], z, m) : "";   // nothing about stock for part of a board
       if (s) parts.push((zs.length > 1 ? sizeLabel(z) + ": " : "") + s);
     });
     h.hidden = !parts.length; h.textContent = parts.join(" ");
@@ -933,16 +952,17 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     // so the counter battens tick is not offered for them and the line under the boxes says why. The centres box
     // stays, for that one set: "Battens at ... mm centres".
     var flat = readOrient($("f-orient").value) === "Horizontal";
-    var suggested = cardCentres(), on = $("x-counter").checked || flat, own = centresTyped && centresTyped !== suggested ? centresTyped : null;
+    // Part of a board (a box on "Select") has no centres of ours to suggest: the box is plain until the board is whole.
+    var whole = whole3(), suggested = whole ? cardCentres() : 0, on = $("x-counter").checked || flat, own = centresTyped && centresTyped !== suggested ? centresTyped : null;
     $("counter-tick").hidden = flat; $("flat-word").hidden = !flat;
     $("centres-box").hidden = !on;
     // The box is empty until the customer types their own centres: the figure we suggest is the box's own faint words
     // (Beren 21/11/26: "counter battens at (600mm suggested) mm centres - the text in the brackets is the placeholder").
-    $("f-centres").placeholder = suggested + " mm suggested";
+    $("f-centres").placeholder = whole ? suggested + " mm suggested" : "";
     if (!typing) $("f-centres").value = own || "";
     var h = $("centres-hint");
-    var text = !on ? "" : refused ? "Centres are typed in millimetres, between 100 and 1200, so the " + suggested + " mm we suggest is used." :
-      own ? "We suggest " + suggested + " mm centres for this board" + (own > suggested ? ", and will check " + own + " mm with your quote." : ".") : "";
+    var text = !on ? "" : refused ? "Centres are typed in millimetres, between 100 and 1200" + (whole ? ", so the " + suggested + " mm we suggest is used." : ".") :
+      own && whole ? "We suggest " + suggested + " mm centres for this board" + (own > suggested ? ", and will check " + own + " mm with your quote." : ".") : "";
     if (flat) text = "Horizontal boards are fixed to one set of upright battens, so no counter battens are added." + (text ? " " + text : "");
     h.hidden = !text; h.textContent = text;
   }
@@ -978,6 +998,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     return b.length ? b[0].pieces : 0;
   }
   function priceRow() {
+    if (!whole3()) return null;   // part of a board has no price
     var m = matching(6); return m.length ? m[0] : null;
   }
   function fmt(v) { return gbp(incVat ? v * (1 + VAT) : v); }
@@ -1230,7 +1251,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   // The load the estimate is for: the boards on the quote list that have a quantity, or the board chosen above.
   function deliveryJob() {
     var job = { kg: 0, palletKg: 0, vol: 0, goods: 0, length: 0, n: 0, skipped: 0, noLength: 0, unknown: false };
-    (quote.length ? quote : currentItems()).forEach(function (it) {
+    (quote.length ? quote : whole3() ? currentItems() : []).forEach(function (it) {
       var f = it ? itemFigures(it) : null;
       var lm = f ? itemLm(it, f.cov) : 0;
       if (!(lm > 0)) { job.skipped++; if (it && boardsUnpriced(it)) job.noLength++; return; }
@@ -1372,6 +1393,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     else if (e.kind === "free") { cost.textContent = "Free"; note.textContent = "Delivery to postcode district " + e.district + " on our own van is free on an order of this size." + some; }
     else if (e.kind === "quote") note.textContent = "We will price delivery to postcode district " + e.district + " with your quote.";
     else if (e.kind === "noarea" && j.noLength && j.noLength === j.skipped) note.textContent = "The number of lengths " + (quote.length ? "in your basket" : "above") + " has no board length to work from, so there is no estimate yet.";
+    else if (e.kind === "noarea" && !quote.length && !whole3()) note.textContent = "Choose a board above and type a quantity to see an estimate.";
     else if (e.kind === "noarea") note.textContent = "Type a quantity for " + (quote.length ? "a board in your basket" : "the board above") + " to see an estimate.";
     else if (e.kind === "ask") note.textContent = "Type the delivery address or postcode to see an estimate.";
     else note.textContent = "";
@@ -1485,7 +1507,29 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     return QBOXES.some(function (q) { return $(q[4]).value !== ""; }) || $("f-ideal").value !== "" || $("f-orient").value !== "" ||
       handSel.some(function (hand, c) { return hand && sel[c] !== startSel[c]; }) || restState() !== startRest;
   }
-  function noBoard() { return !quote.length && !cardChosen(); }
+  // Part of a board (a box still on "Select") is no board, whatever else the customer has set on the card.
+  function noBoard() { return !quote.length && !(whole3() && cardChosen()); }
+  // What the customer did choose or type on a card that is not yet a whole board: one line of a request that names
+  // no board, so nothing they told us is dropped. Only their own choices: the boxes the page set are not claimed.
+  function partLines() {
+    if (whole3() || !cardChosen()) return [];
+    var said = [], names = ["Species", "Profile", "Size", "Surface texture", "Fire treatment", "Coating"];
+    ORDER.forEach(function (c) {
+      if (sel[c] >= 0 && (BLANKS.indexOf(c) >= 0 || (handSel[c] && sel[c] !== startSel[c]))) said.push(names[c] + ": " + LABEL[c](LISTS[c][sel[c]]));
+    });
+    var qty = readQty($(QBOXES.filter(function (q) { return q[0] === qUnit; })[0][4]).value, qUnit), ideal = readLength($("f-ideal").value), dir = readOrient($("f-orient").value);
+    if (qty) said.push(qtyLine({ unit: qUnit, area: qty }, 0));
+    if (ideal) said.push("Ideal board length: " + lengthText(ideal));
+    if (dir) said.push("Installed orientation: " + dir);
+    // A tick taken off and centres typed are the customer's own too (a part card has no other setting of restState:
+    // the boxes for a board on top, mixed widths, a stock length, a gap and the battens wait for a whole board).
+    var clips = sel[1] >= 0 && clipFixed(I.profiles[sel[1]]), flat = dir === "Horizontal";
+    if (!$("x-screws").checked) said.push((clips ? "Fixing clips" : "Screws") + ": No");
+    if (!clips && !$("x-strip").checked) said.push("Ventilation strip: No");
+    if (!flat && !$("x-counter").checked) said.push("Counter battens: No");
+    else if (centresTyped) said.push((flat ? "Battens" : "Counter battens") + " at " + centresTyped + " mm centres (typed in)");
+    return said.length ? ["Chosen so far: " + said.join(", ")] : [];
+  }
   // HubSpot's box, only where it is a box of words the customer can see: never a hidden box or a tick box, whatever
   // the settings file or a later change to the form in HubSpot makes of the name.
   function moreEl() {
@@ -1691,7 +1735,23 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
       coat: tail[1], fire: fi === "No Fire Treatment" ? "" : tail[0] };
   }
 
+  // The card while a box still says "Select": it asks for what is missing and shows no figure of any kind. The
+  // boxes that belong to a whole board (the board on top, mixed widths, the stock length, the gap or overlap) wait.
+  function renderBlank() {
+    topSize = ""; mixOn = false; mixPr = mixSz = ""; selLen = "";
+    ["top-field", "mix-field", "mix2-field", "length-field", "adjust-field", "stock", "cover"].forEach(function (id) { $(id).hidden = true; });
+    $("top-hint").hidden = true; $("top-hint").textContent = ""; mixHintsOff();
+    $("f-mix").value = ""; $("f-mix2").innerHTML = ""; $("f-top").innerHTML = ""; $("f-length").innerHTML = "";
+    $("size-label").textContent = isLapped(I.profiles[sel[1]]) ? "Board behind (mm)" : "Size (mm)";
+    $("what").textContent = "Choose " + listWords(unchosen()) + " to see the price";
+    $("p-lm").textContent = "–"; $("p-m2").textContent = "–"; $("p-lm-unit").textContent = "per linear metre";
+    $("cover").textContent = ""; $("stock").textContent = ""; $("f-adjust").value = "";
+    $("notevat").textContent = incVat ? "inc VAT" : "ex VAT";
+    renderOrient(); renderExtras(); renderIdeal(); renderEstimate(); renderMessage(); fitBoxes();
+  }
   function render() {
+    if (!whole3()) { renderBlank(); return; }
+    $("cover").hidden = false;
     var sp = I.species[sel[0]], pr = I.profiles[sel[1]], sz = I.sizes[sel[2]];
     var tx = I.textures[sel[3]], fi = I.fires[sel[4]], co = I.coatings[sel[5]];
     renderTop(); renderMix();
@@ -1737,7 +1797,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
       for (var i = 0; i < kids.length; i++) if (String(kids[i].value) === String(box.value)) text = kids[i].textContent || "";
       size(box, text.length, 20, 26);
     });
-    size($("profile-btn"), LABEL[1](I.profiles[sel[1]]).length, 12, 20);   // the picture takes part of this box
+    size($("profile-btn"), (sel[1] < 0 ? SELECT : LABEL[1](I.profiles[sel[1]])).length, 12, 20);   // the picture takes part of this box
   }
 
   var EMAIL = "info@tinytemple.co.uk", MAILTO_SAFE = 1900;
@@ -1772,7 +1832,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   // priced: the request carries the page's price breakdown (left out of an email cut short to fit a mail link)
   // No board chosen: the request says so and carries the customer's own words (in an email, a line to fill in).
   function buildOtherMessage(compact) {
-    return ["Hello Tiny Temple,", "", "Please could you quote for the following cladding:", "", NO_BOARD, OTHER_LABEL + ": " + otherWords()]
+    return ["Hello Tiny Temple,", "", "Please could you quote for the following cladding:", "", NO_BOARD].concat(partLines(), [OTHER_LABEL + ": " + otherWords()])
       .concat(closingLines(compact)).join("\n");
   }
   function buildMessage(compact, priced) {
@@ -1802,8 +1862,8 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   }
   function renderMessage() { inMessage = true; try { renderDelivery(); } finally { inMessage = false; } askSwitched = false; renderEmail(); }
   function renderEmail() {
-    var subject = "Quote request: " + speciesLabel(I.species[sel[0]]) + " " + I.sizes[sel[2]] + " " + I.profiles[sel[1]];
-    if (noBoard()) subject = "Quote request from the price list";
+    var subject = "Quote request from the price list";
+    if (!noBoard() && whole3()) subject = "Quote request: " + speciesLabel(I.species[sel[0]]) + " " + I.sizes[sel[2]] + " " + I.profiles[sel[1]];
     if (quote.length === 1) subject = "Quote request: " + speciesLabel(quote[0].sp) + " " + quote[0].sz + " " + quote[0].pr;
     if (quote.length > 1) subject = "Quote request: " + quote.length + " boards from the price list";
     var s = encodeURIComponent(whole(subject)), to = encodeURIComponent(EMAIL), head = "mailto:" + EMAIL + "?subject=" + s + "&body=";
@@ -1954,7 +2014,8 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   }
   function andWords(list) { return list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1]; }
   function needBoard() {
-    return "tell us which cladding to quote: type a quantity for the board at the top of the page or add it to your basket" +
+    return "tell us which cladding to quote: " + (whole3() ? "type a quantity for the board at the top of the page or add it to your basket" :
+      "choose " + listWords(unchosen()) + " at the top of the page") +
       (moreEl() ? ", or say what you need in the " + moreName() + " above the Send button" : "");
   }
   function needWords(miss) {
@@ -2045,7 +2106,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
         stop(); formSaid = false;
         say(needWords(miss)); mark(miss.map(function (n) { return n[0]; }));
         // no board and no words: to HubSpot's own box for the words, beside the button just pressed
-        var first = miss[0][0] === "board" ? moreEl() || $("f-area") : $(miss[0][0]);
+        var first = miss[0][0] === "board" ? moreEl() || firstSelect() || $("f-area") : $(miss[0][0]);
         if (first && first.focus) first.focus();
         return;
       }
@@ -2116,6 +2177,10 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     var f = it ? { cov: it.mix ? mixCover(it.pr, it.sz, adjustMm(it.pr), it.mpr, it.msz) : coverageAt(it.pr, it.sz, adjustMm(it.pr), it.other) } : null;
     var lm = it ? itemLm(it, f.cov) : 0, len = lm > 0 && qUnit !== "n" && !pair ? chosenLength() : null;
     if (it) fillBoxes(cardBoxes(), it, f);
+    else if (!whole3()) {   // no board: nothing is worked out from a quantity, and the boxes say so by staying as typed
+      QBOXES.forEach(function (q) { $(q[4]).classList.remove("src"); });
+      $("f-boards-label").textContent = "Lengths";
+    }
     $("f-lm-label").textContent = pair ? "Linear metres of each" : "Linear metres";
     if (pair) $("f-boards-label").textContent = "Lengths of each";
     var note = it ? boardsNote(it, f, false) : "";
@@ -2152,9 +2217,11 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   // One of the six boxes was changed (c = its place in AX): the later boxes are filled again for it.
   function chose(c) {
     touched();
-    var before = sel.slice();
+    var before = sel.slice(), picked = parseInt(selects[c].value, 10);
+    if (!(picked >= 0)) { selects[c].value = sel[c]; return; }   // "Select" is no choice
+    addRefusedOff();
     handSel[c] = true;   // this list is the customer's own choice from here; the lists the page moves after it are not
-    sel[c] = parseInt(selects[c].value, 10); refill(ORDER.indexOf(c) + 1);
+    sel[c] = picked; refill(ORDER.indexOf(c) + (before[c] < 0 ? 0 : 1));   // a box that said "Select" is filled again too: it offers the word no longer
     if (c === 1) drawProfiles();   // the Profile box's own button and list show the new choice
     moved(before, c);
     $("top-hint").hidden = true; $("top-hint").textContent = "";   // written again by render() if this choice took the board on top away
@@ -2163,7 +2230,12 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   }
   selects.forEach(function (s, c) { s.addEventListener("change", function () { chose(c); }); });
   QBOXES.forEach(function (q) {
-    $(q[4]).addEventListener("input", function () { touched(); qUnit = q[0]; renderEstimate(); renderMessage(); });
+    $(q[4]).addEventListener("input", function () {
+      touched(); qUnit = q[0];
+      // with no board the page cannot fill the other two boxes from this one, so they are emptied: one quantity, never two
+      if (!whole3()) QBOXES.forEach(function (o) { if (o !== q) $(o[4]).value = ""; });
+      renderEstimate(); renderMessage();
+    });
   });
   $("f-ideal").addEventListener("input", function () { touched(); renderIdeal(); renderEstimate(); renderMessage(); });
   ["x-screws", "x-strip", "x-counter"].forEach(function (id) {
@@ -2173,6 +2245,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   $("f-centres").addEventListener("blur", function () { var raw = $("f-centres").value; renderExtras(false, raw !== "" && readCentres(raw) === null); });
   $("f-adjust").addEventListener("input", function () {
     touched();
+    if (sel[1] < 0) return;   // no profile, no gap or overlap of its own
     var pr = I.profiles[sel[1]], v = parseFloat($("f-adjust").value);
     if (isNaN(v)) delete adjustVal[pr]; else adjustVal[pr] = Math.max(0, Math.min(60, v));
     var keep = $("f-adjust").value; render(); $("f-adjust").value = keep;
@@ -2183,15 +2256,19 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
 
   // Opening state: Thermal Pine 140 x 20 PAR 4RA machined, no fire treatment, uncoated, where it exists
   // (Machined is the house default texture, never Brushed: Beren 18/10/26). Adding a board to the quote list
-  // puts every choice, the gap or overlap box, the ideal length, the orientation, the three tick boxes and the quantity back to this.
+  // puts the gap or overlap box, the ideal length, the orientation, the three tick boxes and the quantity back to this,
+  // with the coating Uncoated, the texture Machined and no fire treatment; the Species, Profile and Size boxes then
+  // say "Select" (Beren 05/12/26, BLANKS above), so the next board is chosen afresh. The page still opens on the board.
   var START = ["Thermal Pine - PEFC", "PAR 4RA", "140 x 20", "Machined", "No Fire Treatment", "Uncoated"];
   // With the price breakdown on the page its own note says what the figures are, so the second note under the basket is
   // not shown (Tony 22/11/26); a page with no breakdown keeps it, as the only words that say the prices are boards only.
   if (X) $("q-plain").hidden = true;
   function mixHintsOff() { ["mix-hint", "mixoff-hint"].forEach(function (id) { $(id).hidden = true; $(id).textContent = ""; }); }
-  function resetChoices() {
+  function resetChoices(afresh) {
     sel = [0, 0, 0, 0, 0, 0];
     START.forEach(function (v, i) { var k = LISTS[i].indexOf(v); if (k >= 0) sel[i] = k; });
+    if (afresh) BLANKS.forEach(function (c) { sel[c] = NONE; });
+    addRefusedOff();
     adjustVal = {}; selLen = ""; qUnit = "m2"; QBOXES.forEach(function (q) { $(q[4]).value = ""; }); $("f-ideal").value = ""; $("f-orient").value = ""; topSize = ""; $("top-hint").hidden = true; $("top-hint").textContent = "";
     mixOn = false; mixPr = mixSz = ""; mixHintsOff();
     ["x-screws", "x-strip", "x-counter"].forEach(function (id) { $(id).checked = true; });
@@ -2641,13 +2718,26 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     clearTimeout(addTimer); addTimer = null;
     $("f-add").checked = false; $("addbox").classList.remove("done"); $("add-label").textContent = ADD_LABEL;
   }
+  // Part of a board is never added (a box still on "Select"): the line under the box says which boxes to fill, and
+  // the keyboard goes to the first of them. The line goes as soon as one of them is chosen.
+  var addRefused = "";   // the words of the refusal while they stand under the box
+  function addRefusedOff() { if (addRefused && $("add-status").textContent === addRefused) $("add-status").textContent = ""; addRefused = ""; }
+  function refuseAdd() {
+    var box = firstSelect();
+    finishAdd();
+    $("add-status").classList.remove("quiet");
+    addRefused = "Nothing was added to your basket: please choose " + listWords(unchosen()) + " first.";
+    $("add-status").textContent = addRefused;
+    if (box && box.focus) box.focus();
+  }
   $("f-add").addEventListener("change", function () {
     if (!$("f-add").checked) { finishAdd(); return; }   // unticked by hand before it cleared itself
+    if (!whole3()) { refuseAdd(); return; }
     var items = priceRow() ? currentItems() : [];
     if (!items.length || !items[0]) { finishAdd(); return; }
     // Two sizes of board on board go on as two lines, the board behind first.
     var done = items.map(addOne);
-    resetChoices(); listChanged(); renderList(done[0].key);
+    resetChoices(true); listChanged(); renderList(done[0].key);
     $("addbox").classList.add("done");
     $("add-label").textContent = done.every(function (x) { return x.hit; }) ? "Already in your quote basket" : "Added to your quote basket";
     // Nothing is written under the box for a board simply added (Beren 22/11/26): the box itself says "Added", and the
