@@ -1562,11 +1562,14 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   function rgb(c, f) { return "rgb(" + c.map(function (v) { return Math.round(Math.max(0, Math.min(1, v * (f || 1))) * 255); }).join(",") + ")"; }
   function light(c) { return 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2] > 0.55; }
   // A board's section: the build's outline (D.outlines, profile_sheet.py's drawing, face at y 0), or a plain board where it has none.
+  // A plain board that covers less than its width (a tongued board with no drawing of its own: Secretfix 54 x 20) is drawn
+  // as wide as it covers, so it sits beside its neighbours and never over them (Beren 15/12/26, of Secretfix 140 with
+  // Secretfix 54 in the Section view: "this has drawn completely wrong").
   var OUTLINES = D.outlines && typeof D.outlines === "object" ? D.outlines : {};
-  function shapeOf(pr, sz) {
+  function shapeOf(pr, sz, cover) {
     var a = OUTLINES[pr + "|" + sz], w = parseFloat(sz.split(" x ")[0]), t = thick(sz), pts = [];
     if (Array.isArray(a) && a.length >= 6) for (var k = 0; k + 1 < a.length; k += 2) pts.push([a[k], a[k + 1]]);
-    if (!pts.length) pts = [[0, 0], [w, 0], [w, t], [0, t]];
+    if (!pts.length) { if (cover > 0 && cover < w) w = cover; pts = [[0, 0], [w, 0], [w, t], [0, t]]; }
     var face = pts.filter(function (q) { return q[1] <= 0.6; }).map(function (q) { return q[0]; });
     var xs = pts.map(function (q) { return q[0]; }), ys = pts.map(function (q) { return q[1]; });
     return { pts: pts, f0: face.length ? Math.min.apply(null, face) : 0, f1: face.length ? Math.max.apply(null, face) : w,
@@ -1756,7 +1759,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     box.hidden = !MR || !m;
     if (box.hidden) return;
     drawBar(m); drawChips(m);
-    var svg = $("mix-pic"), look = woodLook(), run = MR.run_mm[mixView] || 900, seq = mixSequence(m, run), shapes = m.boards.map(function (b) { return shapeOf(b.pr, b.sz); });
+    var svg = $("mix-pic"), look = woodLook(), run = MR.run_mm[mixView] || 900, seq = mixSequence(m, run), shapes = m.boards.map(function (b) { return shapeOf(b.pr, b.sz, b.c); });
     if (!seq.length || seq.some(function (b) { return !shapes[b.i]; })) { svg.innerHTML = ""; return; }   // nothing to draw is drawn as nothing (review 10/12/26)
     var last = seq[seq.length - 1], W = last.x + shapes[last.i].bw, T = Math.max.apply(null, shapes.map(function (s) { return s.bh; })), out = "";
     // Every board sits on the battens, so the backs line up and a thicker board stands proud at the face; the tongues
