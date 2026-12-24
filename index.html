@@ -8,7 +8,7 @@
 <title>Tiny Temple Live Price</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* Layout: one column, configurator on top, the customer's quote list below it, notes last.
+/* Layout: one column, configurator on top, the customer's quote list below it.
    Single light theme: the black logo and black text sit on white at every setting. */
 :root {
   color-scheme: light;
@@ -284,9 +284,6 @@ input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--warn);
 
 section h2 { font-family: var(--display); font-weight: 700; font-size: 1.15rem; margin: 0 0 10px; }
 
-.notes { display: grid; gap: 10px; max-width: 68ch; font-size: .95rem; }
-.notes p { margin: 0; }
-.notes ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
 .ask { background: var(--surface); border: 1.5px solid var(--line); padding: 22px clamp(16px, 3vw, 28px); display: grid; gap: 12px; }
 .ask .lead { margin: 0; max-width: 68ch; }
 .ask .addr { user-select: all; }
@@ -490,22 +487,6 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
       <p class="small" id="msg-long" hidden>This message is long for some mail apps. If the email opens cut short, or does not open, use "Copy message" and paste it into a new email to info@tinytemple.co.uk.</p>
       <p class="small">"Email this spec" uses the mail app on your device; the Gmail and Outlook buttons open a new message in your browser. If none of them work, copy the message and paste it into a new email to info@tinytemple.co.uk.</p>
     </div>
-  </section>
-
-  <section class="notes">
-    <h2>How to read these prices</h2>
-    <ul>
-      <li>Prices are per linear metre of board, <span id="notevat">ex VAT</span>, the same for everyone whether you order one board or a pallet.</li>
-      <li>The price per square metre uses the coverage, the width each board covers once fitted, so it already allows for gaps, overlaps and tongues. For PAR, Fine Bandsawn, board on board and Rainscreen you can type your own gap or overlap and the price per square metre follows it.</li>
-      <li>Mixed widths are two or more boards that fit together on one wall, shared by m² or by number of boards and fitted equally, at random or in your own order: the price per square metre is for the mix as a whole, and each board is its own line in your quote basket. Two widths, one of each, keep a line each; any other mix is set out once above its lines and comes off the basket together.</li>
-      <li>Boards are supplied in random lengths from stock unless you tell us the length you would ideally like.</li>
-      <li id="setup-fees">Setup fees apply under 20 m²: £80 + VAT for machining each product and each length of it, and £200 + VAT for each coating colour. Bandsawn boards have no machining fee. Every product in the same coating counts together towards its 20 m², so one colour across several profiles pays the coating fee once at most.</li>
-      <li>Sizes split from a larger piece are sold in multiples of the pieces it splits into. In twos: 42 x 42 and 54 x 20 boards; 42 x 20, 66 x 20 and 66 x 42 Thermal Radiata; 66 x 20 and 66 x 42 Accoya; 66 x 20 Accoya Colour Grey; 66 x 42, 92 x 20, 140 x 20 and 142 x 20 Douglas Fir; 66 x 20, 66 x 42 and 140 x 32 Frake; 66 x 42, 92 x 20, 100 x 23, 140 x 20, 142 x 20 and 150 x 23 Scottish Larch; 42 x 20 and 66 x 42 Thermal Pine; 42 x 18, 54 x 18, 66 x 18 and 66 x 42 Western Red Cedar. In threes: 42 x 20 Accoya Colour Grey. In fours: 42 x 20 and 66 x 20 Douglas Fir; 42 x 20, 47 x 23, 66 x 20 and 73 x 23 Scottish Larch.</li>
-      <li id="panel-fin-note">TIGA Panel System boards are priced here at the TIGA Rainscreen price, in every species, texture and coating TIGA Rainscreen comes in. The 66 x 42 fin is listed only where it has its own price (Thermal Radiata machined uncoated, Accoya machined uncoated, Douglas Fir machined uncoated, Frake machined uncoated, Scottish Larch machined uncoated, Scottish Larch sanded SIOO:X Original, Thermal Pine machined uncoated and Western Red Cedar machined uncoated); for any other species, texture or coating the fin is priced in your quote. Accoya Colour Grey comes in boards only, with no fins.</li>
-      <li>Battens, screws and ventilation strip are priced with your quote, and so is delivery: the delivery figure on this page is an estimate. Collection from the mill at Pomathorn Farm, Penicuik EH26 8PJ is free, any time 9am to 5pm Monday to Friday.</li>
-      <li>Standard lead time is approximately two weeks from payment.</li>
-    </ul>
-    <p>To get a quote, send us the species, profile, size, finish and the area or the elevation drawings, with the delivery address if you would like it delivered.</p>
   </section>
 
   <footer>Tiny Temple · tinytemple.co.uk · prices held in our accounts system and refreshed on this page from it.</footer>
@@ -1473,7 +1454,6 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
         return "<b>" + (1000 / m.E[i]).toFixed(2) + " lm</b> of the " + names[i] + " board (" + coverageAt(x.pr, x.sz, x.mm) + " mm a board, " + coverNoteAt(x.pr, x.mm, "", x.sz, "", false) + ")";
       })) + "." + each + std + blocks;
     }
-    $("notevat").textContent = incVat ? "inc VAT" : "ex VAT";
     // the quantity of a mix like this is its area: metres or lengths typed before are turned into the area they cover, and said
     if (qUnit !== "m2") {
       var v = $("f-area").value;
@@ -3146,7 +3126,6 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     $("what").textContent = "Choose " + listWords(unchosen()) + " to see the price";
     $("p-lm").textContent = "–"; $("p-m2").textContent = "–"; $("p-lm-unit").textContent = "per linear metre";
     $("cover").textContent = ""; $("stock").textContent = ""; $("f-adjust").value = "";
-    $("notevat").textContent = incVat ? "inc VAT" : "ex VAT";
     $("fire-note").hidden = true; $("fire-note").textContent = "";
     renderCustom(); renderOrient(); renderExtras(); renderIdeal(); renderEstimate(); renderMessage(); fitBoxes();
   }
@@ -3193,7 +3172,6 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
       (top && row && topRow ? " Per linear metre the " + sizeLabel(sz) + " board is " + money(row[6]) + " and the " + sizeLabel(top) + " board " + money(topRow[6]) + "." : "") +
       (top && pairAt(pr, sz, adjustMm(pr), top).refused ? (adjustMm(pr) > 0 ? " An overlap of " + adjustMm(pr) + " mm leaves no room to fix the board on top between the boards behind" : " The board on top has to lap the boards behind") + ", so our standard overlap is used." :
         COV[pr].adjust && COV[pr].adjust !== "cover" && adjustMm(pr) !== adjustDefault(pr) ? " Standard is " + adjustDefault(pr) + " mm." : "") + blocks;
-    $("notevat").textContent = incVat ? "inc VAT" : "ex VAT";
     renderOrient(); renderExtras(); renderIdeal(); renderEstimate(); renderMessage(); fitBoxes();
   }
   // A long answer is written a little smaller so its box need be no longer (Beren 21/11/26).
