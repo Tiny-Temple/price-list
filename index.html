@@ -347,6 +347,11 @@ select.jumped { border-color: var(--copper); box-shadow: 0 0 0 1.5px var(--coppe
 .qtotal .k { font-weight: 700; }
 .qtotal .k small { display: block; font-weight: 400; font-size: .82rem; color: var(--muted); }
 .qtotal .v { font-family: var(--mono); font-weight: 700; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+/* A phone (Beren 25/12/26: "Yes, fix it"): the linear metres box is the widest of the three, so 1346.15 shows whole. */
+@media (max-width: 420px) {
+  .qty3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); gap: 8px; }
+  .qty3 input { padding-left: 8px; padding-right: 6px; }
+}
 /* In the basket the switch after the total says whether a price has VAT in it, so the "+ VAT" beside each price is
    not drawn there; it stays in the page for a screen reader, which reads each price on its own. */
 .quote .v .vat { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
