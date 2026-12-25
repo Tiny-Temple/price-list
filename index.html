@@ -262,11 +262,15 @@ input[aria-invalid=true], select[aria-invalid=true] { border-color: var(--warn);
 #hs-form iframe { display: block; width: 100%; }
 .emailway { display: grid; gap: 12px; }
 .add { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 16px; }
-/* "Add to quote": a button that goes green for 4 seconds (Beren 24/12/26; RULINGS.md). */
+/* "Add to quote": a button that goes green for 2 seconds (Beren 25/12/26; RULINGS.md). */
 .addbtn { display: inline-flex; align-items: center; justify-content: center; justify-self: start; min-width: 9.5rem; min-height: 44px; padding: 8px 16px; border: 1.5px solid var(--accent);
   border-radius: 0; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; font-size: .9rem; line-height: 1.25; cursor: pointer; }
 /* Small (Beren 24/12/26); the least width holds "Added to quote" too, so the button does not change size. */
 .addbtn.done { background: var(--ok); border-color: var(--ok); color: var(--ok-ink); }
+/* keepStill, in the script: .under is a live line behind its picture, .kept a box holding its room. */
+.under { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.kept { align-content: start; }
+.kept[hidden] { display: block !important; height: 0; visibility: hidden; overflow: hidden; }
 .addbtn:focus-visible { outline-offset: 3px; }   /* the ring stands clear of the black button */
 /* A box the board still needs when "Add to quote" was pressed (Beren 24/12/26). The line under the button names the
    boxes, so the red is never the only sign. */
@@ -367,6 +371,7 @@ textarea { width: 100%; font-family: var(--mono); font-size: .9rem; line-height:
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .status { font-size: .85rem; color: var(--muted); }
 .status.quiet { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* read out, not shown */
+.add .status.quiet { position: static; height: 0; }   /* its gap stays, so the line under it stays too (Beren 25/12/26) */
 .small { font-size: .82rem; color: var(--muted); margin: 0; }
 #other-note { max-width: 68ch; }   /* the line under the board that says where to ask for what is not on the list */
 footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
@@ -3261,6 +3266,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   }
   function render() {
     if (!whole3()) { renderBlank(); return; }
+    letGo();   // a whole board is on the card again
     $("cover").hidden = false;
     var sp = I.species[sel[0]], pr = I.profiles[sel[1]], sz = I.sizes[sel[2]];
     var tx = I.textures[sel[3]], fi = I.fires[sel[4]], co = I.coatings[sel[5]];
@@ -4120,7 +4126,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     $(id).addEventListener("click", function () {
       incVat = !incVat;
       ["vat-switch", "vat-switch-2"].forEach(function (x) { $(x).setAttribute("aria-checked", incVat ? "true" : "false"); });
-      render(); renderList(); renderWhole();   // the price of a roll of mesh follows the switch too
+      render(); renderList(); renderWhole(); stillVat();   // the price of a roll of mesh follows the switch too
     });
   });
   $("bd-fit-show").addEventListener("click", function () { fitOpen = !fitOpen; renderTotal(); });
@@ -4167,9 +4173,51 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
   // Each board is kept by its names, never by a position in the data, so a list saved on the customer's device
   // still reads right, at today's price, after the page is rebuilt. A board that has left the price list stays
   // on the list without a price and is left out of the total.
-  var STORE = "tt-pricelist-quote-v1", ADD_LABEL = $("add-label").textContent, ADDED_LABEL = "Added to quote", ADDED_MS = 4000;
+  var STORE = "tt-pricelist-quote-v1", ADD_LABEL = $("add-label").textContent, ADDED_LABEL = "Added to quote", ADDED_MS = 2000;
   var quote = [], canRead = false, canStore = false, addTimer = null, lastRemove = null;
-  function touched() { if (addTimer) finishAdd(); }   // a choice was changed while the button still said "Added to quote"
+  // A choice was changed: the button no longer says "Added to quote", and the card is the next board's.
+  function touched() { letGo(); if (addTimer) finishAdd(); }
+  // A press of "Add to quote" empties the boxes, and nothing above the button moves (Beren 25/12/26; RULINGS.md): until
+  // the next choice the price section is a picture of the board just added, and a box that has gone keeps its room.
+  // The live lines are behind the picture, for a screen reader.
+  var still = null;
+  function keepStill(work) {   // the pictures first: a board in the basket changes what the card counts (mesh)
+    letGo();
+    if (!$("config").getBoundingClientRect || !document.importNode) { work(); return; }
+    var tall = function (n) { return n.getBoundingClientRect().height; };
+    var up = function (id) { return $(id).parentNode; };
+    var parts = [$("what"), up("p-lm"), up("p-m2"), $("cover"), $("stock"), $("fire-note"), up("e-cost"), ticks, $("breakdown")].filter(tall);
+    var boxes = [].slice.call($("config").querySelectorAll("#config > *, .qty3 label")).map(function (n) { return [n, tall(n)]; }).filter(function (b) { return b[1] > 0; });
+    var picture = function () {
+      var vat = incVat;
+      return parts.map(function (n) {
+        var c = n.cloneNode(true), was = n.querySelectorAll("select");
+        [].forEach.call(c.querySelectorAll("select"), function (s, i) { s.value = was[i].value; s.disabled = true; });
+        [c].concat([].slice.call(c.querySelectorAll("[id]"))).forEach(function (e) { e.removeAttribute("id"); });
+        c.removeAttribute("role"); c.setAttribute("inert", ""); c.setAttribute("aria-hidden", "true");
+        return { n: n, c: c, vat: vat };
+      });
+    };
+    var shots = picture();
+    incVat = !incVat; render(); shots = shots.concat(picture()); incVat = !incVat;
+    work();
+    shots.forEach(function (s) { s.n.parentNode.insertBefore(s.c, s.n); s.n.classList.add("under"); });
+    boxes.forEach(function (b) { b[0].classList.add("kept"); b[0].style.minHeight = b[1] + "px"; });
+    still = { shots: shots, boxes: boxes }; stillVat();
+  }
+  var ticks = $("extras-title").parentNode;
+  if (ticks) ticks.addEventListener("focusin", letGo);
+  $("result").addEventListener("click", function (e) {   // a press on the picture's ticks
+    if (still && e.target === $("result") && still.shots.some(function (s) {
+      var b = s.c.getBoundingClientRect(); return s.n === ticks && e.clientY > b.top && e.clientY < b.bottom; })) letGo();
+  });
+  function stillVat() { if (still) still.shots.forEach(function (s) { s.c.hidden = s.vat !== incVat; }); }
+  function letGo() {
+    if (!still) return;
+    still.shots.forEach(function (s) { s.c.parentNode.removeChild(s.c); s.n.classList.remove("under"); });
+    still.boxes.forEach(function (b) { b[0].classList.remove("kept"); b[0].style.minHeight = ""; });
+    still = null;
+  }
   var NAMES = ["sp", "pr", "sz", "tx", "fi", "co"];
   function cleanItem(x) {
     if (!x || typeof x !== "object") return null;
@@ -4787,7 +4835,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
           $("q-status").textContent = "Removed: " + d.what + ". " + boards(quote.length) + " left in your basket.";
           $("quote-title").focus({ preventScroll: true });   // keeps the customer where they are in a long list
         } else {
-          $("add-status").classList.remove("quiet"); $("add-status").classList.remove("warn"); refusalOver();
+          letGo(); $("add-status").classList.remove("quiet"); $("add-status").classList.remove("warn"); refusalOver();
           $("add-status").textContent = "Removed: " + d.what + ". Your quote basket is empty.";
           $("f-add").focus();
         }
@@ -4926,8 +4974,8 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     var items = priceRow() ? currentItems() : [];
     if (!items.length || !items[0]) { finishAdd(); return; }
     // Two sizes of board on board go on as two lines, the board behind first.
-    var done = items.map(addOne);
-    resetChoices(true); listChanged(); renderList(done[0].key);
+    var done;
+    keepStill(function () { done = items.map(addOne); resetChoices(true); }); listChanged(); renderList(done[0].key);
     // Nothing is written under the button for a board simply added (Beren 22/11/26): the button says it, and the words
     // stay for a screen reader. They show only when the page did something else (already listed, a quantity added or not).
     var st = $("add-status");
@@ -4935,7 +4983,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     st.classList.remove("warn");
     st.textContent = said.filter(function (s, i) { return said.indexOf(s) === i; }).join(" ");   // the lines of one mix say a thing once (review 10/12/26)
     st.classList[done.some(function (x) { return x.hit; }) ? "remove" : "add"]("quiet");
-    // Green, "Added to quote", for 4 seconds, when a board or a quantity went in; a board that was already there and
+    // Green, "Added to quote", for 2 seconds, when a board or a quantity went in; a board that was already there and
     // took nothing leaves the button as it was, and the line under it says why.
     if (!done.some(function (x) { return x.added; })) { finishAdd(); return; }
     $("f-add").classList.add("done"); $("add-label").textContent = ADDED_LABEL;
