@@ -650,10 +650,10 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     o.value = value; o.textContent = SELECT; o.hidden = true; o.disabled = true;
     return o;
   }
-  var deepAsk = NONE;
-  function openBoxes() { return BLANKS.filter(function (c) { return sel[c] < 0 || c === deepAsk; }); }   // the boxes a whole board still waits for
+  var deepAsk = NONE, COAT = 5;
+  function openBoxes() { return BLANKS.concat(COAT).filter(function (c) { return sel[c] < 0 || c === deepAsk; }); }   // the boxes a whole board still waits for
   function whole3() { return !openBoxes().length; }   // a whole board is chosen
-  function unchosen() { return openBoxes().map(function (c) { return A_BOX[c] + (c === deepAsk ? " we deep char" : ""); }); }
+  function unchosen() { return openBoxes().map(function (c) { return c === COAT ? "a coating for Deep Charred" : A_BOX[c] + (c === deepAsk ? " we deep char" : ""); }); }
   function boxOf(c) { return c === 1 && ART ? $("profile-btn") : c === 2 && SIZEART ? $("size-btn") : selects[c]; }
   function firstSelect() {
     var first = openBoxes()[0];
@@ -773,15 +773,20 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     return stop;
   }
   function deepJump() { return deepRows().length > 0 && !deepStop(); }
-  function deepShow() {   // red round the box that has to change, and beside the texture box what it could be; both stay until it does
-    var stop = deepStop(), line = $("texture-jump");
+  function deepCoats() {   // the coatings this board, as far as it is chosen, is made deep charred in
+    return LISTS[COAT].map(function (v, k) { return k; }).filter(function (k) {
+      return ROWS.some(function (r) { return r[3] === DEEP[0] && r[COAT] === k && BLANKS.every(function (c) { return sel[c] < 0 || r[c] === sel[c]; }); });
+    });
+  }
+  function deepShow() {   // red round the box that has to change, and beside the box just chosen what it could be; both stay until it does
+    var stop = deepAsk === COAT ? { c: COAT, to: deepCoats() } : deepStop(), at = deepAsk === COAT ? COAT : 3, line = $(AX[at] + "-jump");
     if (!stop) return;
     jumpOff();
     selects[3].value = DEEP[0]; boxOf(stop.c).classList.add("stop"); line.classList.add("stop");
-    $("texture-hint").hidden = true; $("texture-hint").textContent = "";
-    var to = stop.to.map(function (k) { return LABEL[stop.c](LISTS[stop.c][k]); });
+    [3, at].forEach(function (c) { $(AX[c] + "-hint").hidden = true; $(AX[c] + "-hint").textContent = ""; });
+    var to = stop.to.map(function (k) { return stop.c === COAT && k === CCI && CC.by && CC.by[DEEP[0]] ? "a custom Remmers colour" : LABEL[stop.c](LISTS[stop.c][k]); });
     if (stop.c === 0) to.sort();
-    lineBeside(3, textureLabel(I.textures[DEEP[0]]) + " is only available " + (stop.c === 2 ? "in this profile at " : "in ") + listWords(stop.c === 2 ? to.map(function (w) { return w.replace(/ mm$/, "").replace(/ /g, "\u00a0"); }) : to, "or") + (stop.c === 2 ? "\u00a0mm." : "."));
+    lineBeside(at, textureLabel(I.textures[DEEP[0]]) + " is only available " + (stop.c === 2 ? "in this profile at " : "in ") + listWords(stop.c === 2 ? to.map(function (w) { return w.replace(/ mm$/, "").replace(/ /g, "\u00a0"); }) : to, "or") + (stop.c === 2 ? "\u00a0mm." : "."));
   }
   var jumpTimer = null;
   function jumpOff() {
@@ -792,7 +797,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
       line.hidden = true; line.textContent = ""; line.classList.remove("side"); line.classList.remove("stop");
       if (line.style) { line.style.left = ""; line.style.width = ""; }
     });
-    BLANKS.forEach(function (c) { boxOf(c).classList.remove("stop"); });
+    BLANKS.concat(COAT).forEach(function (c) { boxOf(c).classList.remove("stop"); });
   }
   if (window.addEventListener) window.addEventListener("resize", function () { placeBeside(3); placeBeside(5); });
   function jumpShow(c, why) {
@@ -999,8 +1004,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
       var was = LABEL[x](LISTS[x][before[x]]), now = LABEL[x](LISTS[x][sel[x]]), co = I.coatings[sel[5]], text;
       if (x === 3) {
         var others = available(3).filter(function (k) { return k !== sel[3]; }).map(function (k) { return textureLabel(I.textures[k]); });
-        text = cause === 5 && before[3] === DEEP[0] ? was + " boards are coated in " + I.coatings[DEEP[1]] + ", so the texture is now " + now + "." :
-          cause === 5 && co !== "Uncoated" ? "Coated boards require the surface to be brushed or sanded first." :
+        text = cause === 5 && co !== "Uncoated" ? "Coated boards require the surface to be brushed or sanded first." :
           was + " is not made with these choices, so the texture is now " + now + "." + (others.length ? " You can also choose " + listWords(others, "or") + "." : "");
       } else {
         text = was + " is not made with your other choices, so the " + WORD[x] + " is now " + now + ".";
@@ -3317,7 +3321,7 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     if (c === 3 && picked === DEEP[0] && deepStop()) {   // not on this board: the card waits for the box in red
       handSel[3] = true; deepAsk = deepStop().c; moved(null); render(); needsSaid(); return;
     }
-    var wantDeep = c !== 3 && (deepAsk !== NONE || (c !== 5 && before[3] === DEEP[0] && DEEP[0] >= 0));
+    var wantDeep = c !== 3 && (deepAsk !== NONE || (before[3] === DEEP[0] && deepRows().length > 0));
     deepAsk = NONE;
     handSel[c] = true;   // this list is the customer's own choice from here; the lists the page moves after it are not
     if (c === 4) fireAsk = false;   // another answer in the Fire treatment box
@@ -3327,9 +3331,10 @@ footer { font-size: .82rem; color: var(--muted); border-top: 1px solid var(--lin
     if (c === 1) drawProfiles();   // the Profile box's own button and list show the new choice
     if (c === 2) drawSizes();   // and the Size box's (a new profile fills the Size box again just above, which draws it)
     if (wantDeep && deepStop()) deepAsk = deepStop().c;   // still, or now, a board we do not deep char
-    else if (wantDeep) {   // Deep Charred again, with its coating
-      deep = sel[5] !== DEEP[1];
-      sel[3] = before[3] = DEEP[0]; sel[5] = DEEP[1]; refill(ORDER.indexOf(5));
+    else if (wantDeep && deepCoats().indexOf(sel[COAT]) < 0 && (c === COAT || stopWas === COAT)) deepAsk = COAT;   // the customer's own coating: theirs to put right
+    else if (wantDeep) {   // Deep Charred again, in the coating chosen where it is made in it, else in its own
+      deep = deepCoats().indexOf(sel[COAT]) < 0;
+      sel[3] = before[3] = DEEP[0]; if (deep) sel[COAT] = DEEP[1]; refill(ORDER.indexOf(COAT));
     }
     moved(before, c);
     if (jump && sel[3] === JUMP.to && sel[4] === FIRE_B) jumpShow(3, "Euroclass B boards are not made machined: ");
